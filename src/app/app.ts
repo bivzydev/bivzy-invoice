@@ -23,8 +23,8 @@ interface InvoiceItem {
         </div>
         <nav>
           <a href="https://bivzy.com">Bivzy Home</a>
-          <a href="https://bivzy.com">Format</a>
-          <a href="https://bivzy.com">Hooks</a>
+          <a href="https://format.bivzy.com">Format</a>
+          <a href="https://hooks.bivzy.com">Hooks</a>
         </nav>
       </header>
 
