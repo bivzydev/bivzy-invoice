@@ -756,6 +756,29 @@ export class App implements OnInit {
     return fallback;
   }
 
+  saveInvoice() {
+    const invoiceData = {
+      invoiceNumber: this.invoiceNumber,
+      invoiceDate: this.invoiceDate,
+      seller: this.seller,
+      buyer: this.buyer,
+      items: this.items,
+      notes: this.notes,
+      totalAmount: this.grandTotal
+    };
+
+    const token = localStorage.getItem('auth_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    this.http.post(`${this.apiUrl}/invoices`, invoiceData, { headers }).subscribe({
+      next: () => alert('Invoice saved successfully!'),
+      error: (err) => {
+        console.error('Failed to save invoice', err);
+        alert('Failed to save invoice. Please check console.');
+      }
+    });
+  }
+
   resetInvoice() {
     this.invoiceNumber = this.nextInvoiceNumber(this.invoiceNumber);
     this.invoiceDate = this.todayDate();
