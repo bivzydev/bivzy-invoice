@@ -1,7 +1,19 @@
-import { Component, OnInit, Inject, PLATFORM_ID, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  Inject,
+  PLATFORM_ID,
+  ViewChild,
+  inject
+} from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, switchMap } from 'rxjs';
+import { environment } from '../environments/environment';
 
 interface InvoiceItem {
   description: string;
@@ -9,6 +21,29 @@ interface InvoiceItem {
   qty: number;
   rate: number;
   gstRate: number;
+}
+
+interface AuthSession {
+  userId: string;
+  displayName: string;
+  email: string;
+  activeTenantId: string | null;
+  tenants: { id: string; name: string; role: string }[];
+}
+
+interface InvoiceSummary {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  totalAmount: number;
+  createdAt: string;
+}
+
+interface SavedInvoice extends InvoiceSummary {
+  seller: { name: string; gstin: string | null; address: string; state: string };
+  buyer: { name: string; gstin: string | null; address: string; state: string };
+  items: InvoiceItem[];
+  notes: string | null;
 }
 
 @Component({
@@ -26,20 +61,82 @@ interface InvoiceItem {
           <a href="https://bivzy.com">Bivzy Home</a>
           <a href="https://format.bivzy.com">Format</a>
           <a href="https://hooks.bivzy.com">Hooks</a>
+          <span *ngIf="currentUser">Hi, {{ currentUser.displayName }}</span>
+          <button class="nav-button" *ngIf="!isLoggedIn" (click)="openAuth('login')">Sign in</button>
+          <button class="nav-button" *ngIf="!isLoggedIn" (click)="openAuth('register')">Sign up</button>
+          <button class="nav-button" *ngIf="isLoggedIn" (click)="logout()">Sign out</button>
         </nav>
       </header>
 
       <div class="toolbar no-print">
         <div class="info-text">
-          Tax Mode: <strong>{{ isIntraState ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)' }}</strong>
+          <ng-container *ngIf="!isLoggedIn">Guest invoice · print without an account</ng-container>
+          <ng-container *ngIf="isLoggedIn">Tax Mode: <strong>{{ isIntraState ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)' }}</strong></ng-container>
         </div>
         <div class="actions">
-          <button class="btn-secondary" (click)="saveSellerProfile()">{{ saveText }}</button>
+          <button class="btn-secondary" (click)="saveSellerProfile()">
+            {{ isLoggedIn ? saveText : 'Save Business Info on Device' }}
+          </button>
           <button class="btn-secondary" (click)="resetInvoice()">New Invoice</button>
-          <button class="btn-secondary" (click)="saveInvoice()">Save Invoice</button>
+          <button class="btn-secondary" (click)="openHistory()">Saved Invoices</button>
+          <button class="btn-secondary" (click)="saveInvoice()" [disabled]="isSaving">
+            {{ isSaving ? 'Saving...' : 'Save Invoice' }}
+          </button>
           <button class="btn-primary" (click)="printPdf()">Download / Print PDF</button>
         </div>
       </div>
+      <p class="feedback no-print" *ngIf="statusMessage" role="status">{{ statusMessage }}</p>
+
+      <div class="auth-backdrop no-print" *ngIf="showAuth" (click)="closeAuth()">
+        <section #authModal class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"
+          (click)="$event.stopPropagation()">
+          <button class="panel-close" aria-label="Close" (click)="closeAuth()">&times;</button>
+          <h2 id="auth-title">{{ authMode === 'register' ? 'Create your free account' : 'Sign in to your account' }}</h2>
+          <p>Keep this invoice open. Your draft will still be here after you sign in.</p>
+          <form (ngSubmit)="authenticate()">
+            <ng-container *ngIf="authMode === 'register'">
+              <input type="text" name="displayName" [(ngModel)]="registerData.displayName"
+                placeholder="Your name" autocomplete="name" required maxlength="200" />
+              <input type="text" name="businessName" [(ngModel)]="registerData.businessName"
+                placeholder="Business name" autocomplete="organization" required maxlength="200" />
+            </ng-container>
+            <input type="email" name="email" [(ngModel)]="loginData.email"
+              placeholder="Email" autocomplete="email" required maxlength="256" />
+            <input type="password" name="password" [(ngModel)]="loginData.password"
+              placeholder="Password" [attr.autocomplete]="authMode === 'register' ? 'new-password' : 'current-password'"
+              [attr.minlength]="authMode === 'register' ? 12 : null" required maxlength="100" />
+            <small *ngIf="authMode === 'register'">Password must be at least 12 characters.</small>
+            <button class="btn-primary auth-submit" type="submit" [disabled]="authBusy">
+              {{ authBusy ? 'Please wait...' : authMode === 'register' ? 'Create account' : 'Sign in' }}
+            </button>
+          </form>
+          <p *ngIf="authError" role="alert">{{ authError }}</p>
+          <p>
+            {{ authMode === 'register' ? 'Already have an account?' : 'New to Bivzy Invoice?' }}
+            <button class="text-button" (click)="switchAuthMode()">
+              {{ authMode === 'register' ? 'Sign in' : 'Create an account' }}
+            </button>
+          </p>
+        </section>
+      </div>
+
+      <section class="history-panel no-print" *ngIf="showHistory">
+        <div class="panel-heading">
+          <h2>Saved Invoices</h2>
+          <button class="panel-close" aria-label="Close saved invoices" (click)="showHistory = false">&times;</button>
+        </div>
+        <p *ngIf="historyLoading">Loading invoices...</p>
+        <p *ngIf="historyError" role="alert">{{ historyError }}</p>
+        <p *ngIf="!historyLoading && !historyError && savedInvoices.length === 0">No saved invoices yet.</p>
+        <div class="history-row" *ngFor="let invoice of savedInvoices">
+          <div>
+            <strong>{{ invoice.invoiceNumber }}</strong>
+            <span>{{ invoice.invoiceDate | date:'mediumDate' }}</span>
+            <span>₹ {{ invoice.totalAmount | number:'1.2-2' }}</span>
+          </div>
+          <button class="btn-secondary" (click)="loadInvoice(invoice.id)">Open</button>
+        </div>
+      </section>
 
       <div class="invoice-sheet">
         <div class="invoice-top">
@@ -85,6 +182,7 @@ interface InvoiceItem {
           </div>
         </div>
 
+        <div class="table-scroll">
         <table class="items-table">
           <thead>
             <tr>
@@ -100,7 +198,7 @@ interface InvoiceItem {
           <tbody>
             <tr *ngFor="let item of items; let i = index">
               <td><input type="text" [(ngModel)]="item.description" placeholder="Web Development / Product" /></td>
-              <td><input type="text" [(ngModel)]="item.hsn" placeholder="998314" /></td>
+              <td><input type="text" [(ngModel)]="item.hsn" placeholder="HSN/SAC required" maxlength="20" /></td>
               <td><input type="number" [(ngModel)]="item.qty" min="1" /></td>
               <td><input type="number" [(ngModel)]="item.rate" min="0" /></td>
               <td>
@@ -119,6 +217,7 @@ interface InvoiceItem {
             </tr>
           </tbody>
         </table>
+        </div>
 
         <button class="add-row-btn no-print" (click)="addItem()">+ Add Line Item</button>
 
@@ -168,6 +267,7 @@ interface InvoiceItem {
     .badge { font-size: 0.75rem; background: #1a1a1a; border: 1px solid #333; color: #aaa; padding: 4px 10px; border-radius: 20px; }
     nav a { color: #ccc; text-decoration: none; margin-left: 18px; font-size: 0.9rem; }
     nav a:hover { color: #ff9800; }
+    .nav-button, .text-button { background: none; border: 0; color: #ff9800; cursor: pointer; font: inherit; margin-left: 12px; }
     .toolbar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0; flex-wrap: wrap; gap: 12px; }
     .info-text { color: #bbb; font-size: 0.95rem; }
     .info-text strong { color: #ff9800; }
@@ -189,6 +289,12 @@ interface InvoiceItem {
 
     .parties-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
     @media (max-width: 768px) { .parties-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .container { padding-right: 12px; padding-left: 12px; }
+      .invoice-sheet { padding: 20px; }
+      .invoice-top { flex-wrap: wrap; gap: 12px; }
+      .doc-title { font-size: 1.5rem; }
+    }
     .party-box { background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
     .party-box h3 { font-size: 0.85rem; text-transform: uppercase; color: #666; margin: 0 0 4px; }
     .party-box input, .party-box textarea, .party-box select { width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; padding: 7px 10px; font-size: 0.92rem; font-family: inherit; background: #fff; }
@@ -196,7 +302,8 @@ interface InvoiceItem {
     .state-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
     .state-row label { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 
-    .items-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .table-scroll { width: 100%; overflow-x: auto; margin-bottom: 12px; }
+    .items-table { width: 100%; min-width: 720px; border-collapse: collapse; }
     .items-table th { background: #111; color: #fff; text-align: left; padding: 10px; font-size: 0.85rem; }
     .items-table td { border-bottom: 1px solid #e5e5e5; padding: 8px 6px; }
     .items-table input, .items-table select { width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 0.9rem; }
@@ -204,6 +311,21 @@ interface InvoiceItem {
     .del-btn { background: none; border: none; color: #d32f2f; font-size: 1.2rem; cursor: pointer; font-weight: bold; }
     .add-row-btn { background: #f0f0f0; border: 1px dashed #999; color: #222; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-bottom: 28px; }
     .add-row-btn:hover { background: #e4e4e4; }
+
+    .auth-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); }
+    .auth-modal, .history-panel { position: relative; border: 1px solid #333; border-radius: 8px; background: #171717; }
+    .auth-modal { width: min(100%, 460px); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
+    .auth-modal input { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border-radius: 4px; border: 1px solid #444; }
+    .auth-modal h2, .history-panel h2 { margin: 0 0 10px; }
+    .auth-modal p, .auth-modal small { color: #bbb; }
+    .auth-submit { width: 100%; padding: 10px; margin-top: 8px; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    .history-panel { margin: 16px 0; padding: 20px; }
+    .panel-close { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
+    .auth-panel > .panel-close { position: absolute; top: 8px; right: 10px; }
+    .panel-heading, .history-row, .history-row > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .history-row { padding: 10px 0; border-top: 1px solid #333; }
+    .history-row > div { flex-wrap: wrap; justify-content: flex-start; }
+    .feedback { color: #ffb74d; }
 
     .bottom-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; border-top: 1px solid #ddd; padding-top: 20px; }
     @media (max-width: 768px) { .bottom-grid { grid-template-columns: 1fr; } }
@@ -218,19 +340,26 @@ interface InvoiceItem {
       .no-print { display: none !important; }
       .container { padding: 0 !important; max-width: 100% !important; }
       .invoice-sheet { box-shadow: none !important; padding: 0 !important; }
+      .table-scroll { overflow: visible !important; }
+      .items-table { min-width: 0 !important; }
       input, textarea, select { border: none !important; padding: 2px 0 !important; background: transparent !important; appearance: none; }
     }
   `]
 })
 export class App implements OnInit {
   indianStates = [
-    'Delhi', 'Haryana', 'Uttar Pradesh', 'Maharashtra', 'Karnataka',
-    'Tamil Nadu', 'Telangana', 'Gujarat', 'Rajasthan', 'West Bengal',
-    'Punjab', 'Madhya Pradesh', 'Bihar', 'Kerala', 'Odisha'
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
+    'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
+    'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+    'Andaman and Nicobar Islands', 'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
+    'Ladakh', 'Lakshadweep', 'Puducherry'
   ];
 
-  invoiceNumber = 'INV-2026-001';
-  invoiceDate = new Date().toISOString().split('T')[0];
+  invoiceNumber = `INV-${new Date().getFullYear()}-001`;
+  invoiceDate = this.todayDate();
   saveText = 'Save My Business Info';
 
   seller = {
@@ -253,10 +382,59 @@ export class App implements OnInit {
 
   notes = 'Thank you for your business!\nPayment due within 15 days.';
 
+  isLoggedIn = false;
+  loginData = { email: '', password: '' };
+  registerData = { displayName: '', businessName: '' };
+  currentUser: AuthSession | null = null;
+  authMode: 'login' | 'register' = 'login';
+  showAuth = false;
+  authBusy = false;
+  authError = '';
+  pendingAfterAuth: 'save' | 'history' | null = null;
+  showHistory = false;
+  savedInvoices: InvoiceSummary[] = [];
+  historyLoading = false;
+  historyError = '';
+  isSaving = false;
+  statusMessage = '';
+
   private http = inject(HttpClient);
-  private apiUrl = 'https://app-bizflow-api-dev-guggb7f8f2aeckem.centralindia-01.azurewebsites.net/api';
+  private changeDetector = inject(ChangeDetectorRef);
+  private apiUrl = environment.apiUrl;
+  private authTrigger: HTMLElement | null = null;
+  @ViewChild('authModal') private authModal?: ElementRef<HTMLElement>;
 
   constructor(@Inject(PLATFORM_ID) private platformId: Object) {}
+
+  @HostListener('document:keydown', ['$event'])
+  handleAuthKeyboard(event: KeyboardEvent) {
+    if (!this.showAuth) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      this.closeAuth();
+      return;
+    }
+    if (event.key !== 'Tab') {
+      return;
+    }
+
+    const focusable = this.authModal?.nativeElement
+      .querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])');
+    if (!focusable?.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
@@ -264,7 +442,171 @@ export class App implements OnInit {
       if (saved) {
         this.seller = JSON.parse(saved);
       }
+      const lastInvoiceNumber = localStorage.getItem('bivzy_last_invoice_number');
+      if (lastInvoiceNumber) {
+        this.invoiceNumber = this.nextInvoiceNumber(lastInvoiceNumber);
+      }
+      this.http.get<AuthSession>(`${this.apiUrl}/auth/me`).subscribe({
+        next: (session) => {
+          this.isLoggedIn = true;
+          this.currentUser = session;
+          this.changeDetector.markForCheck();
+        },
+        error: (err) => {
+          this.isLoggedIn = false;
+          if (err.status !== 401) {
+            console.error('Failed to restore authentication session', err);
+          }
+          this.changeDetector.markForCheck();
+        }
+      });
     }
+  }
+
+  openAuth(mode: 'login' | 'register', pendingAction: 'save' | 'history' | null = null) {
+    if (!this.showAuth && isPlatformBrowser(this.platformId)) {
+      this.authTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    this.authMode = mode;
+    this.showAuth = true;
+    this.authError = '';
+    this.statusMessage = '';
+    setTimeout(() => this.authModal?.nativeElement.querySelector('input')?.focus());
+    if (pendingAction) {
+      this.pendingAfterAuth = pendingAction;
+    }
+  }
+
+  closeAuth() {
+    if (this.authBusy) {
+      return;
+    }
+    this.showAuth = false;
+    this.pendingAfterAuth = null;
+    this.authError = '';
+    this.loginData.password = '';
+    this.authTrigger?.focus();
+    this.authTrigger = null;
+  }
+
+  switchAuthMode() {
+    this.authMode = this.authMode === 'login' ? 'register' : 'login';
+    this.authError = '';
+  }
+
+  authenticate() {
+    this.authError = '';
+    if (!this.loginData.email || !this.loginData.password) {
+      this.authError = 'Enter your email and password.';
+      return;
+    }
+
+    if (this.authMode === 'register'
+        && (!this.registerData.displayName || !this.registerData.businessName || this.loginData.password.length < 12)) {
+      this.authError = 'Enter your name, business name, and a password with at least 12 characters.';
+      return;
+    }
+
+    const endpoint = this.authMode === 'register' ? '/auth/register' : '/auth/login';
+    const request = this.authMode === 'register'
+      ? { ...this.loginData, ...this.registerData }
+      : this.loginData;
+
+    this.authBusy = true;
+    this.postWithCsrf<AuthSession>(endpoint, request).subscribe({
+      next: (session) => {
+        this.authBusy = false;
+        this.isLoggedIn = true;
+        this.currentUser = session;
+        this.showAuth = false;
+        this.loginData.password = '';
+        this.authError = '';
+        this.authTrigger?.focus();
+        this.authTrigger = null;
+        const pendingAction = this.pendingAfterAuth;
+        this.pendingAfterAuth = null;
+        if (pendingAction === 'save') {
+          this.persistInvoice();
+        } else if (pendingAction === 'history') {
+          this.openHistory();
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Authentication failed', err);
+        this.authBusy = false;
+        this.authError = this.apiErrorMessage(err, 'Unable to authenticate. Check your details and try again.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  logout() {
+    this.postWithCsrf('/auth/logout', {}).subscribe({
+      next: () => {
+        this.isLoggedIn = false;
+        this.currentUser = null;
+        this.savedInvoices = [];
+        this.showHistory = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Logout failed', err);
+        this.statusMessage = this.apiErrorMessage(err, 'Logout failed. Please try again.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  openHistory() {
+    if (!this.isLoggedIn) {
+      this.openAuth('login', 'history');
+      return;
+    }
+
+    this.showHistory = true;
+    this.historyError = '';
+    this.historyLoading = true;
+    this.http.get<InvoiceSummary[]>(`${this.apiUrl}/invoices`).subscribe({
+      next: (invoices) => {
+        this.savedInvoices = invoices;
+        this.historyLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Failed to load invoices', err);
+        this.historyLoading = false;
+        this.historyError = this.apiErrorMessage(err, 'Could not load saved invoices.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  loadInvoice(id: string) {
+    this.http.get<SavedInvoice>(`${this.apiUrl}/invoices/${id}`).subscribe({
+      next: (invoice) => {
+        this.invoiceNumber = invoice.invoiceNumber;
+        this.invoiceDate = invoice.invoiceDate.slice(0, 10);
+        this.seller = { ...invoice.seller, gstin: invoice.seller.gstin ?? '' };
+        this.buyer = { ...invoice.buyer, gstin: invoice.buyer.gstin ?? '' };
+        this.items = invoice.items.map((item) => ({
+          description: item.description,
+          hsn: item.hsn,
+          qty: item.qty,
+          rate: item.rate,
+          gstRate: item.gstRate
+        }));
+        this.notes = invoice.notes ?? '';
+        this.showHistory = false;
+        this.statusMessage = `Loaded invoice ${invoice.invoiceNumber}.`;
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Failed to load invoice', err);
+        this.historyError = this.apiErrorMessage(err, 'Could not load this invoice.');
+        this.changeDetector.markForCheck();
+      }
+    });
   }
 
   get isIntraState(): boolean {
@@ -297,18 +639,121 @@ export class App implements OnInit {
   saveSellerProfile() {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.setItem('bivzy_seller_profile', JSON.stringify(this.seller));
-      this.saveText = 'Saved!';
-      
-      const token = localStorage.getItem('auth_token');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      
-      this.http.post(`${this.apiUrl}/seller-profile`, this.seller, { headers }).subscribe({
-        next: () => console.log('Profile saved to DB'),
-        error: (err) => console.error('Failed to save profile to DB', err)
+      if (!this.isLoggedIn) {
+        this.saveText = 'Saved on this device';
+        setTimeout(() => {
+          this.saveText = 'Save My Business Info';
+          this.changeDetector.markForCheck();
+        }, 2000);
+        return;
+      }
+
+      this.saveText = 'Saving...';
+      this.postWithCsrf('/seller-profile', this.seller).subscribe({
+        next: () => {
+          this.saveText = 'Saved!';
+          this.changeDetector.markForCheck();
+        },
+        error: (err) => {
+          console.error('Failed to save profile to DB', err);
+          this.saveText = 'Save My Business Info';
+          this.statusMessage = this.apiErrorMessage(err, 'Could not save business information.');
+          this.changeDetector.markForCheck();
+        }
       });
 
-      setTimeout(() => (this.saveText = 'Save My Business Info'), 2000);
+      setTimeout(() => {
+        this.saveText = 'Save My Business Info';
+        this.changeDetector.markForCheck();
+      }, 2000);
     }
+  }
+
+  saveInvoice() {
+    if (!this.isLoggedIn) {
+      this.openAuth('login', 'save');
+      return;
+    }
+    this.persistInvoice();
+  }
+
+  private persistInvoice() {
+    const validationError = this.invoiceValidationError();
+    if (validationError) {
+      this.statusMessage = validationError;
+      return;
+    }
+
+    const invoiceData = {
+      invoiceNumber: this.invoiceNumber,
+      invoiceDate: this.invoiceDate,
+      seller: this.seller,
+      buyer: this.buyer,
+      items: this.items,
+      notes: this.notes,
+      totalAmount: this.grandTotal
+    };
+
+    this.isSaving = true;
+    this.statusMessage = '';
+    this.postWithCsrf('/invoices', invoiceData).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.statusMessage = 'Invoice saved successfully.';
+        if (isPlatformBrowser(this.platformId)) {
+          localStorage.setItem('bivzy_last_invoice_number', this.invoiceNumber);
+        }
+        if (this.showHistory) {
+          this.openHistory();
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Failed to save invoice', err);
+        this.isSaving = false;
+        this.statusMessage = this.apiErrorMessage(err, 'Could not save invoice.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  private invoiceValidationError(): string | null {
+    if (!this.invoiceNumber.trim()) {
+      return 'Enter an invoice number before saving.';
+    }
+    if (!this.seller.name.trim() || !this.seller.address.trim()
+        || !this.buyer.name.trim() || !this.buyer.address.trim()) {
+      return 'Enter the seller and client names and addresses before saving.';
+    }
+    if (this.items.length === 0 || this.items.some((item) =>
+      !item.description.trim() || !item.hsn.trim() || !Number.isFinite(item.qty) || item.qty <= 0
+      || !Number.isFinite(item.rate) || item.rate < 0
+      || !Number.isFinite(item.gstRate) || item.gstRate < 0 || item.gstRate > 100)) {
+      return 'Each item needs a description, HSN/SAC code, valid quantity, rate, and GST rate.';
+    }
+    return null;
+  }
+
+  private apiErrorMessage(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'error' in error) {
+      const body = error.error;
+      if (typeof body === 'object' && body !== null) {
+        if ('detail' in body && typeof body.detail === 'string') {
+          return body.detail;
+        }
+        if ('title' in body && typeof body.title === 'string') {
+          return body.title;
+        }
+        if ('errors' in body && typeof body.errors === 'object' && body.errors !== null) {
+          const messages = Object.values(body.errors).flatMap((value) =>
+            Array.isArray(value) ? value.filter((message): message is string => typeof message === 'string') : []);
+          if (messages.length > 0) {
+            return messages.join(' ');
+          }
+        }
+      }
+    }
+    return fallback;
   }
 
   saveInvoice() {
@@ -335,13 +780,50 @@ export class App implements OnInit {
   }
 
   resetInvoice() {
+    this.invoiceNumber = this.nextInvoiceNumber(this.invoiceNumber);
+    this.invoiceDate = this.todayDate();
     this.buyer = { name: '', gstin: '', address: '', state: this.seller.state };
     this.items = [{ description: '', hsn: '', qty: 1, rate: 0, gstRate: 18 }];
+    this.statusMessage = '';
+  }
+
+  private nextInvoiceNumber(current: string): string {
+    const currentYearPrefix = `INV-${new Date().getFullYear()}-`;
+    const standardMatch = /^INV-(\d{4})-/.exec(current.trim());
+    if (standardMatch && current.trim().startsWith('INV-') && standardMatch[1] !== String(new Date().getFullYear())) {
+      return `${currentYearPrefix}001`;
+    }
+
+    const match = /^(.*?)(\d+)$/.exec(current.trim());
+    if (!match) {
+      return `${currentYearPrefix}001`;
+    }
+
+    const sequence = Number(match[2]);
+    if (!Number.isSafeInteger(sequence) || sequence >= Number.MAX_SAFE_INTEGER) {
+      return `INV-${new Date().getFullYear()}-001`;
+    }
+    return `${match[1]}${String(sequence + 1).padStart(match[2].length, '0')}`;
+  }
+
+  private todayDate(): string {
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${today.getFullYear()}-${month}-${day}`;
   }
 
   printPdf() {
     if (isPlatformBrowser(this.platformId)) {
       window.print();
     }
+  }
+
+  private postWithCsrf<T = unknown>(path: string, body: unknown): Observable<T> {
+    return this.http.get<{ requestToken: string }>(`${this.apiUrl}/auth/csrf`).pipe(
+      switchMap(({ requestToken }) => this.http.post<T>(`${this.apiUrl}${path}`, body, {
+        headers: new HttpHeaders({ 'X-XSRF-TOKEN': requestToken })
+      }))
+    );
   }
 }
