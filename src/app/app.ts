@@ -324,11 +324,12 @@ interface SellerProfile {
     .auth-modal { width: min(100%, 460px); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
     .auth-modal input { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border-radius: 4px; border: 1px solid #444; }
     .auth-modal h2, .history-panel h2 { margin: 0 0 10px; }
+    .auth-modal h2 { padding-right: 32px; }
     .auth-modal p, .auth-modal small { color: #bbb; }
     .auth-submit { width: 100%; padding: 10px; margin-top: 8px; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; }
     .history-panel { margin: 16px 0; padding: 20px; }
     .panel-close { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
-    .auth-panel > .panel-close { position: absolute; top: 8px; right: 10px; }
+    .auth-modal > .panel-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 4px; }
     .panel-heading, .history-row, .history-row > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
     .history-row { padding: 10px 0; border-top: 1px solid #333; }
     .history-row > div { flex-wrap: wrap; justify-content: flex-start; }
