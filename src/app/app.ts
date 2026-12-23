@@ -785,6 +785,79 @@ export class App implements OnInit {
     return fallback;
   }
 
+  saveInvoice() {
+    const invoiceData = {
+      invoiceNumber: this.invoiceNumber,
+      invoiceDate: this.invoiceDate,
+      seller: this.seller,
+      buyer: this.buyer,
+      items: this.items,
+      notes: this.notes,
+      totalAmount: this.grandTotal
+    };
+
+    this.isSaving = true;
+    this.statusMessage = '';
+    this.postWithCsrf('/invoices', invoiceData).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.statusMessage = 'Invoice saved successfully.';
+        if (isPlatformBrowser(this.platformId)) {
+          localStorage.setItem('bivzy_last_invoice_number', this.invoiceNumber);
+        }
+        if (this.showHistory) {
+          this.openHistory();
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        console.error('Failed to save invoice', err);
+        this.isSaving = false;
+        this.statusMessage = this.apiErrorMessage(err, 'Could not save invoice.');
+        this.changeDetector.markForCheck();
+      }
+    });
+  }
+
+  private invoiceValidationError(): string | null {
+    if (!this.invoiceNumber.trim()) {
+      return 'Enter an invoice number before saving.';
+    }
+    if (!this.seller.name.trim() || !this.seller.address.trim()
+        || !this.buyer.name.trim() || !this.buyer.address.trim()) {
+      return 'Enter the seller and client names and addresses before saving.';
+    }
+    if (this.items.length === 0 || this.items.some((item) =>
+      !item.description.trim() || !item.hsn.trim() || !Number.isFinite(item.qty) || item.qty <= 0
+      || !Number.isFinite(item.rate) || item.rate < 0
+      || !Number.isFinite(item.gstRate) || item.gstRate < 0 || item.gstRate > 100)) {
+      return 'Each item needs a description, HSN/SAC code, valid quantity, rate, and GST rate.';
+    }
+    return null;
+  }
+
+  private apiErrorMessage(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'error' in error) {
+      const body = error.error;
+      if (typeof body === 'object' && body !== null) {
+        if ('detail' in body && typeof body.detail === 'string') {
+          return body.detail;
+        }
+        if ('title' in body && typeof body.title === 'string') {
+          return body.title;
+        }
+        if ('errors' in body && typeof body.errors === 'object' && body.errors !== null) {
+          const messages = Object.values(body.errors).flatMap((value) =>
+            Array.isArray(value) ? value.filter((message): message is string => typeof message === 'string') : []);
+          if (messages.length > 0) {
+            return messages.join(' ');
+          }
+        }
+      }
+    }
+    return fallback;
+  }
+
   resetInvoice() {
     this.invoiceNumber = this.nextInvoiceNumber(this.invoiceNumber);
     this.invoiceDate = this.todayDate();
