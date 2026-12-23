@@ -97,8 +97,10 @@ interface SellerProfile {
       <div class="auth-backdrop no-print" *ngIf="showAuth" (click)="closeAuth()">
         <section #authModal class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"
           (click)="$event.stopPropagation()">
-          <button class="panel-close" aria-label="Close" (click)="closeAuth()">&times;</button>
-          <h2 id="auth-title">{{ authMode === 'register' ? 'Create your free account' : 'Sign in to your account' }}</h2>
+          <div class="auth-modal-heading">
+            <h2 id="auth-title">{{ authMode === 'register' ? 'Create your free account' : 'Sign in to your account' }}</h2>
+            <button class="panel-close" aria-label="Close" (click)="closeAuth()">&times;</button>
+          </div>
           <p>Keep this invoice open. Your draft will still be here after you sign in.</p>
           <form (ngSubmit)="authenticate()">
             <ng-container *ngIf="authMode === 'register'">
@@ -324,12 +326,13 @@ interface SellerProfile {
     .auth-modal { width: min(100%, 460px); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
     .auth-modal input { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border-radius: 4px; border: 1px solid #444; }
     .auth-modal h2, .history-panel h2 { margin: 0 0 10px; }
-    .auth-modal h2 { padding-right: 32px; }
+    .auth-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .auth-modal-heading h2 { flex: 1; }
     .auth-modal p, .auth-modal small { color: #bbb; }
     .auth-submit { width: 100%; padding: 10px; margin-top: 8px; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; }
     .history-panel { margin: 16px 0; padding: 20px; }
     .panel-close { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
-    .auth-modal > .panel-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 4px; }
+    .auth-modal-heading > .panel-close { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 4px; }
     .panel-heading, .history-row, .history-row > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
     .history-row { padding: 10px 0; border-top: 1px solid #333; }
     .history-row > div { flex-wrap: wrap; justify-content: flex-start; }
@@ -714,79 +717,6 @@ export class App implements OnInit {
       return;
     }
 
-    const invoiceData = {
-      invoiceNumber: this.invoiceNumber,
-      invoiceDate: this.invoiceDate,
-      seller: this.seller,
-      buyer: this.buyer,
-      items: this.items,
-      notes: this.notes,
-      totalAmount: this.grandTotal
-    };
-
-    this.isSaving = true;
-    this.statusMessage = '';
-    this.postWithCsrf('/invoices', invoiceData).subscribe({
-      next: () => {
-        this.isSaving = false;
-        this.statusMessage = 'Invoice saved successfully.';
-        if (isPlatformBrowser(this.platformId)) {
-          localStorage.setItem('bivzy_last_invoice_number', this.invoiceNumber);
-        }
-        if (this.showHistory) {
-          this.openHistory();
-        }
-        this.changeDetector.markForCheck();
-      },
-      error: (err) => {
-        console.error('Failed to save invoice', err);
-        this.isSaving = false;
-        this.statusMessage = this.apiErrorMessage(err, 'Could not save invoice.');
-        this.changeDetector.markForCheck();
-      }
-    });
-  }
-
-  private invoiceValidationError(): string | null {
-    if (!this.invoiceNumber.trim()) {
-      return 'Enter an invoice number before saving.';
-    }
-    if (!this.seller.name.trim() || !this.seller.address.trim()
-        || !this.buyer.name.trim() || !this.buyer.address.trim()) {
-      return 'Enter the seller and client names and addresses before saving.';
-    }
-    if (this.items.length === 0 || this.items.some((item) =>
-      !item.description.trim() || !item.hsn.trim() || !Number.isFinite(item.qty) || item.qty <= 0
-      || !Number.isFinite(item.rate) || item.rate < 0
-      || !Number.isFinite(item.gstRate) || item.gstRate < 0 || item.gstRate > 100)) {
-      return 'Each item needs a description, HSN/SAC code, valid quantity, rate, and GST rate.';
-    }
-    return null;
-  }
-
-  private apiErrorMessage(error: unknown, fallback: string): string {
-    if (typeof error === 'object' && error !== null && 'error' in error) {
-      const body = error.error;
-      if (typeof body === 'object' && body !== null) {
-        if ('detail' in body && typeof body.detail === 'string') {
-          return body.detail;
-        }
-        if ('title' in body && typeof body.title === 'string') {
-          return body.title;
-        }
-        if ('errors' in body && typeof body.errors === 'object' && body.errors !== null) {
-          const messages = Object.values(body.errors).flatMap((value) =>
-            Array.isArray(value) ? value.filter((message): message is string => typeof message === 'string') : []);
-          if (messages.length > 0) {
-            return messages.join(' ');
-          }
-        }
-      }
-    }
-    return fallback;
-  }
-
-  saveInvoice() {
     const invoiceData = {
       invoiceNumber: this.invoiceNumber,
       invoiceDate: this.invoiceDate,
