@@ -1,6 +1,7 @@
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, Inject, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
 
 interface InvoiceItem {
   description: string;
@@ -35,6 +36,7 @@ interface InvoiceItem {
         <div class="actions">
           <button class="btn-secondary" (click)="saveSellerProfile()">{{ saveText }}</button>
           <button class="btn-secondary" (click)="resetInvoice()">New Invoice</button>
+          <button class="btn-secondary" (click)="saveInvoice()">Save Invoice</button>
           <button class="btn-primary" (click)="printPdf()">Download / Print PDF</button>
         </div>
       </div>
@@ -251,6 +253,9 @@ export class App implements OnInit {
 
   notes = 'Thank you for your business!\nPayment due within 15 days.';
 
+  private http = inject(HttpClient);
+  private apiUrl = 'https://app-bizflow-api-dev-guggb7f8f2aeckem.centralindia-01.azurewebsites.net/api';
+
   constructor(@Inject(PLATFORM_ID) private platformId: Object) {}
 
   ngOnInit() {
@@ -293,8 +298,40 @@ export class App implements OnInit {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.setItem('bivzy_seller_profile', JSON.stringify(this.seller));
       this.saveText = 'Saved!';
+      
+      const token = localStorage.getItem('auth_token');
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      
+      this.http.post(`${this.apiUrl}/seller-profile`, this.seller, { headers }).subscribe({
+        next: () => console.log('Profile saved to DB'),
+        error: (err) => console.error('Failed to save profile to DB', err)
+      });
+
       setTimeout(() => (this.saveText = 'Save My Business Info'), 2000);
     }
+  }
+
+  saveInvoice() {
+    const invoiceData = {
+      invoiceNumber: this.invoiceNumber,
+      invoiceDate: this.invoiceDate,
+      seller: this.seller,
+      buyer: this.buyer,
+      items: this.items,
+      notes: this.notes,
+      totalAmount: this.grandTotal
+    };
+
+    const token = localStorage.getItem('auth_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    this.http.post(`${this.apiUrl}/invoices`, invoiceData, { headers }).subscribe({
+      next: () => alert('Invoice saved successfully!'),
+      error: (err) => {
+        console.error('Failed to save invoice', err);
+        alert('Failed to save invoice. Please check console.');
+      }
+    });
   }
 
   resetInvoice() {
