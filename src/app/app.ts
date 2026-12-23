@@ -46,6 +46,13 @@ interface SavedInvoice extends InvoiceSummary {
   notes: string | null;
 }
 
+interface SellerProfile {
+  name: string;
+  gstin: string | null;
+  address: string;
+  state: string;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -450,6 +457,7 @@ export class App implements OnInit {
         next: (session) => {
           this.isLoggedIn = true;
           this.currentUser = session;
+          this.loadSellerProfile();
           this.changeDetector.markForCheck();
         },
         error: (err) => {
@@ -529,6 +537,9 @@ export class App implements OnInit {
           this.persistInvoice();
         } else if (pendingAction === 'history') {
           this.openHistory();
+          this.loadSellerProfile();
+        } else {
+          this.loadSellerProfile();
         }
         this.changeDetector.markForCheck();
       },
@@ -667,6 +678,24 @@ export class App implements OnInit {
         this.changeDetector.markForCheck();
       }, 2000);
     }
+  }
+
+  private loadSellerProfile() {
+    this.http.get<SellerProfile>(`${this.apiUrl}/seller-profile`).subscribe({
+      next: (profile) => {
+        this.seller = { ...profile, gstin: profile.gstin ?? '' };
+        if (isPlatformBrowser(this.platformId)) {
+          localStorage.setItem('bivzy_seller_profile', JSON.stringify(this.seller));
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (err) => {
+        if (err.status !== 404) {
+          console.error('Failed to restore business profile', err);
+        }
+        this.changeDetector.markForCheck();
+      }
+    });
   }
 
   saveInvoice() {

@@ -5,9 +5,10 @@
 /tmp
 /out-tsc
 /bazel-out
+/.angular/
 
 # Node
-/node_modules
+/node_modules/
 npm-debug.log
 yarn-error.log
 
@@ -29,7 +30,6 @@ yarn-error.log
 .history/*
 
 # Miscellaneous
-/.angular/cache
 .sass-cache/
 /connect.lock
 /coverage

@@ -126,4 +126,39 @@ describe('App', () => {
     expect(app.invoiceNumber).toBe(`INV-${new Date().getFullYear()}-001`);
     expect(localStorage.getItem('bivzy_last_invoice_number')).toBe(`INV-${new Date().getFullYear()}-001`);
   });
+
+  it('restores and saves the authenticated seller profile through the API', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    httpTesting.expectOne(`${environment.apiUrl}/auth/me`).flush({
+      userId: 'user-id',
+      displayName: 'Owner',
+      email: 'owner@example.com',
+      activeTenantId: 'tenant-id',
+      tenants: []
+    });
+
+    httpTesting.expectOne(`${environment.apiUrl}/seller-profile`).flush({
+      name: 'Cloud Seller',
+      gstin: null,
+      address: 'Cloud address',
+      state: 'Delhi'
+    });
+    await fixture.whenStable();
+
+    const app = fixture.componentInstance;
+    expect(app.seller.name).toBe('Cloud Seller');
+    expect(JSON.parse(localStorage.getItem('bivzy_seller_profile')!).name).toBe('Cloud Seller');
+
+    app.seller = { name: 'Updated Seller', gstin: '', address: 'Updated address', state: 'Delhi' };
+    app.saveSellerProfile();
+    httpTesting.expectOne(`${environment.apiUrl}/auth/csrf`).flush({ requestToken: 'csrf-token' });
+    const saveRequest = httpTesting.expectOne(`${environment.apiUrl}/seller-profile`);
+    expect(saveRequest.request.body).toEqual(app.seller);
+    expect(saveRequest.request.withCredentials).toBeTrue();
+    saveRequest.flush(app.seller);
+    await fixture.whenStable();
+
+    expect(app.saveText).toBe('Saved!');
+  });
 });

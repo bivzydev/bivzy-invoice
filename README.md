@@ -1,59 +1,38 @@
-# BivzyInvoice
+# Bivzy Invoice
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.8.
+Angular GST invoice generator for Indian businesses. Guest invoices and seller
+details remain available locally; signed-in accounts can sync the seller
+profile and save invoice history to the Bivzy API.
 
-## Development server
+## Local development
 
-To start a local development server, run:
+Run the API and Angular app in separate terminals from the workspace root:
 
-```bash
-ng serve
+```powershell
+dotnet run --project .\bivzy-api\src\Bivzy.Api\Bivzy.Api.csproj
+npm --prefix .\bivzy-invoice start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The Angular dev server proxies `/api` to `http://localhost:5009`. Open
+`http://localhost:4200`.
 
-## Code scaffolding
+## API integration
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Production builds use the API URL in `src/environments/environment.ts`.
+Development builds use `/api` from `src/environments/environment.development.ts`.
+The client and API share the contract and setup details in
+[api-requirements.md](./api-requirements.md).
 
-```bash
-ng generate component component-name
+Authenticated requests use a 30-day HttpOnly session cookie and a CSRF token.
+Saved seller profiles and invoice history are scoped to the account's business
+workspace. Guest profile data is stored in browser local storage.
+
+## Build and tests
+
+```powershell
+npm --prefix .\bivzy-invoice run build
+npm --prefix .\bivzy-invoice test -- --watch=false
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+For API configuration, migrations, and production storage requirements, see
+the [Bivzy API README](../bivzy-api/src/Bivzy.Api/README.md).
