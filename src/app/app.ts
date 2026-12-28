@@ -582,7 +582,7 @@ export class App implements OnInit {
     this.showHistory = true;
     this.historyError = '';
     this.historyLoading = true;
-    this.http.get<InvoiceSummary[]>(`${this.apiUrl}/invoices`).subscribe({
+    this.http.get<InvoiceSummary[]>(`${this.apiUrl}/invoices/`).subscribe({
       next: (invoices) => {
         this.savedInvoices = invoices;
         this.historyLoading = false;
@@ -664,7 +664,7 @@ export class App implements OnInit {
       }
 
       this.saveText = 'Saving...';
-      this.postWithCsrf('/seller-profile', this.seller).subscribe({
+      this.postWithCsrf('/seller-profile/', this.seller).subscribe({
         next: () => {
           this.saveText = 'Saved!';
           this.changeDetector.markForCheck();
@@ -685,7 +685,9 @@ export class App implements OnInit {
   }
 
   private loadSellerProfile() {
-    this.http.get<SellerProfile>(`${this.apiUrl}/seller-profile`).subscribe({
+    this.http.get<SellerProfile>(`${this.apiUrl}/seller-profile/`, {
+      withCredentials: true
+    }).subscribe({
       next: (profile) => {
         this.seller = { ...profile, gstin: profile.gstin ?? '' };
         if (isPlatformBrowser(this.platformId)) {
@@ -729,7 +731,7 @@ export class App implements OnInit {
 
     this.isSaving = true;
     this.statusMessage = '';
-    this.postWithCsrf('/invoices', invoiceData).subscribe({
+    this.postWithCsrf('/invoices/', invoiceData).subscribe({
       next: () => {
         this.isSaving = false;
         this.statusMessage = 'Invoice saved successfully.';
