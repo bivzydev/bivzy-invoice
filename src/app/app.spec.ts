@@ -32,8 +32,9 @@ describe('App', () => {
   async function createGuestFixture() {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    httpTesting.expectOne(`${environment.apiUrl}/auth/me`)
-      .flush({}, { status: 401, statusText: 'Unauthorized' });
+    const authRequest = httpTesting.expectOne(`${environment.apiUrl}/auth/me`);
+    expect(authRequest.request.withCredentials).toBeTrue();
+    authRequest.flush({}, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
     return fixture;
   }
@@ -93,7 +94,9 @@ describe('App', () => {
     app.openAuth('register', 'save');
 
     app.authenticate();
-    httpTesting.expectOne(`${environment.apiUrl}/auth/csrf`).flush({ requestToken: 'csrf-token' });
+    const csrfRequest = httpTesting.expectOne(`${environment.apiUrl}/auth/csrf`);
+    expect(csrfRequest.request.withCredentials).toBeTrue();
+    csrfRequest.flush({ requestToken: 'csrf-token' });
 
     const registerRequest = httpTesting.expectOne(`${environment.apiUrl}/auth/register`);
     expect(registerRequest.request.withCredentials).toBeTrue();
