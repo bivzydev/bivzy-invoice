@@ -20,6 +20,7 @@ import {
 } from './models/invoice';
 import { InvoiceApiService } from './services/invoice-api.service';
 import { InvoiceStorageService } from './services/invoice-storage.service';
+import { InvoicePdfService } from './services/invoice-pdf.service';
 
 @Component({
   selector: 'app-root',
@@ -84,6 +85,7 @@ export class App implements OnInit {
   private changeDetector = inject(ChangeDetectorRef);
   private readonly invoiceApi = inject(InvoiceApiService);
   private readonly invoiceStorage = inject(InvoiceStorageService);
+  private readonly invoicePdf = inject(InvoicePdfService);
   private authTrigger: HTMLElement | null = null;
   @ViewChild('authModal') private authModal?: ElementRef<HTMLElement>;
   @ViewChild('invoiceSheet') private invoiceSheet?: ElementRef<HTMLElement>;
@@ -507,61 +509,19 @@ export class App implements OnInit {
   }
 
   async exportPdf(): Promise<void> {
-      if (!isPlatformBrowser(this.platformId) || !this.invoiceSheet) return;
+    if (!isPlatformBrowser(this.platformId) || !this.invoiceSheet) return;
 
-      this.pdfBusy = true;
-      this.statusMessage = 'Creating your PDF...';
+    this.pdfBusy = true;
+    this.statusMessage = 'Creating your PDF...';
+    this.changeDetector.markForCheck();
+    try {
+      await this.invoicePdf.export(this.invoiceSheet.nativeElement, this.invoiceNumber);
+      this.statusMessage = 'PDF downloaded successfully.';
+    } catch {
+      this.statusMessage = 'Could not create the PDF. Use Print to save it as a PDF instead.';
+    } finally {
+      this.pdfBusy = false;
       this.changeDetector.markForCheck();
-      try {
-        const [html2canvasModule, jspdfModule] = await Promise.all([
-          import('html2canvas'),
-          import('jspdf')
-        ]);
-        const html2canvas = html2canvasModule.default;
-        const { jsPDF } = jspdfModule;
-        const canvas = await html2canvas(this.invoiceSheet.nativeElement, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          scrollX: 0,
-          scrollY: -window.scrollY
-        });
-        const imageData = canvas.toDataURL('image/png');
-        const pdf = new jsPDF({
-          orientation: 'portrait',
-          unit: 'mm',
-          format: 'a4',
-          compress: true
-        });
-        const pageWidth = 210;
-        const pageHeight = 297;
-        const margin = 10;
-        const contentWidth = pageWidth - margin * 2;
-        const contentHeight = pageHeight - margin * 2;
-        const imageHeight = canvas.height * contentWidth / canvas.width;
-        const pageCount = Math.max(1, Math.ceil(imageHeight / contentHeight));
-
-        for (let page = 0; page < pageCount; page++) {
-          if (page > 0) pdf.addPage();
-          pdf.addImage(
-            imageData,
-            'PNG',
-            margin,
-            margin - page * contentHeight,
-            contentWidth,
-            imageHeight,
-            undefined,
-            'FAST');
-        }
-
-        const safeNumber = this.invoiceNumber.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'invoice';
-        pdf.save(`invoice-${safeNumber}.pdf`);
-        this.statusMessage = 'PDF downloaded successfully.';
-      } catch {
-        this.statusMessage = 'Could not create the PDF. Use Print to save it as a PDF instead.';
-      } finally {
-        this.pdfBusy = false;
-        this.changeDetector.markForCheck();
     }
   }
 
