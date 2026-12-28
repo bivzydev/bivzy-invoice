@@ -94,6 +94,12 @@ interface SellerProfile {
       </div>
       <p class="feedback no-print" *ngIf="statusMessage" role="status">{{ statusMessage }}</p>
 
+      <section class="seo-intro no-print" aria-labelledby="invoice-seo-heading">
+        <p class="seo-eyebrow">FREE GST INVOICE GENERATOR</p>
+        <h1 id="invoice-seo-heading">Create GST invoices for your Indian business</h1>
+        <p>Build professional tax invoices with customer details, HSN/SAC codes, GST rates, CGST, SGST, or IGST. Print or download your invoice as a PDF without an account.</p>
+      </section>
+
       <div class="auth-backdrop no-print" *ngIf="showAuth" (click)="closeAuth()">
         <section #authModal class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"
           (click)="$event.stopPropagation()">
@@ -150,7 +156,7 @@ interface SellerProfile {
       <div class="invoice-sheet">
         <div class="invoice-top">
           <div>
-            <h1 class="doc-title">TAX INVOICE</h1>
+            <h2 class="doc-title">TAX INVOICE</h2>
             <div class="meta-row">
               <label>Invoice #:</label>
               <input type="text" [(ngModel)]="invoiceNumber" class="inline-input" />
@@ -159,6 +165,7 @@ interface SellerProfile {
               <label>Date:</label>
               <input type="date" [(ngModel)]="invoiceDate" class="inline-input" />
             </div>
+
           </div>
           <div class="gst-badge">GSTIN Compliant</div>
         </div>
@@ -189,6 +196,7 @@ interface SellerProfile {
               </select>
             </div>
           </div>
+
         </div>
 
         <div class="table-scroll">
@@ -263,8 +271,28 @@ interface SellerProfile {
               <span>₹ {{ grandTotal | number:'1.2-2' }}</span>
             </div>
           </div>
+
         </div>
       </div>
+
+      <section class="seo-content no-print" aria-labelledby="invoice-guide-heading">
+        <h2 id="invoice-guide-heading">How to create a GST invoice</h2>
+        <p>Enter your business details, customer information, invoice date, and line items. Bivzy Invoice calculates taxable amounts and applies CGST and SGST for intra-state transactions or IGST for inter-state transactions.</p>
+        <div class="seo-faq">
+          <details>
+            <summary>Can I create a GST invoice without signing up?</summary>
+            <p>Yes. You can create and print a GST invoice as a guest. Sign in only if you want to save invoices and business details in the cloud.</p>
+          </details>
+          <details>
+            <summary>Does Bivzy Invoice calculate GST automatically?</summary>
+            <p>Yes. Choose the applicable GST rate for each item and the tool calculates CGST, SGST, or IGST based on the seller and customer states.</p>
+          </details>
+          <details>
+            <summary>Can I download or print the invoice?</summary>
+            <p>Yes. Use the Download / Print PDF button to open your browser's print dialog and save the invoice as a PDF.</p>
+          </details>
+        </div>
+      </section>
     </div>
   `,
   styles: [`
@@ -337,6 +365,17 @@ interface SellerProfile {
     .history-row { padding: 10px 0; border-top: 1px solid #333; }
     .history-row > div { flex-wrap: wrap; justify-content: flex-start; }
     .feedback { color: #ffb74d; }
+    .seo-intro { margin: 26px 0 18px; padding: 24px; border: 1px solid #333; border-radius: 10px; background: #111; }
+    .seo-eyebrow { margin: 0 0 8px; color: #ff9800; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; }
+    .seo-intro h1 { margin: 0 0 10px; color: #fff; font-size: clamp(1.7rem, 4vw, 2.35rem); line-height: 1.15; }
+    .seo-intro p:last-child { max-width: 780px; margin: 0; color: #bbb; line-height: 1.65; }
+    .seo-content { margin-top: 28px; padding: 24px; border: 1px solid #333; border-radius: 10px; background: #111; }
+    .seo-content h2 { margin: 0 0 10px; color: #fff; }
+    .seo-content > p { margin: 0 0 18px; color: #bbb; line-height: 1.65; }
+    .seo-faq { display: grid; gap: 10px; }
+    .seo-faq details { padding: 12px 14px; border: 1px solid #333; border-radius: 6px; background: #171717; }
+    .seo-faq summary { color: #eee; font-weight: 650; cursor: pointer; }
+    .seo-faq details p { margin: 10px 0 0; color: #bbb; line-height: 1.55; }
 
     .bottom-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; border-top: 1px solid #ddd; padding-top: 20px; }
     @media (max-width: 768px) { .bottom-grid { grid-template-columns: 1fr; } }
