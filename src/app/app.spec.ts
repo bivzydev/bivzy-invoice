@@ -65,6 +65,21 @@ describe('App', () => {
     httpTesting.expectNone(`${environment.apiUrl}/invoices/`);
   });
 
+  it('recovers from corrupt saved business information', async () => {
+    localStorage.setItem('bivzy_seller_profile', '{not-json');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    httpTesting.expectOne(`${environment.apiUrl}/auth/me`).flush({}, {
+      status: 401,
+      statusText: 'Unauthorized'
+    });
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.seller.name).toBe('');
+    expect(fixture.componentInstance.statusMessage).toContain('unreadable');
+    expect(localStorage.getItem('bivzy_seller_profile')).toBeNull();
+  });
+
   it('keeps an HSN-less item from being sent to the API and increments invoice number on reset', async () => {
     const fixture = await createGuestFixture();
     const app = fixture.componentInstance;

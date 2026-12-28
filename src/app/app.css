@@ -1,0 +1,98 @@
+    :host { display: block; min-height: 100vh; background: #0a0a0a; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .container { max-width: 1050px; margin: 0 auto; padding: 0 20px 50px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 1px solid #222; flex-wrap: wrap; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { font-size: 1.4rem; font-weight: 700; color: #ff9800; }
+    .badge { font-size: 0.75rem; background: #1a1a1a; border: 1px solid #333; color: #aaa; padding: 4px 10px; border-radius: 20px; }
+    nav a { color: #ccc; text-decoration: none; margin-left: 18px; font-size: 0.9rem; }
+    nav a:hover { color: #ff9800; }
+    .nav-button, .text-button { background: none; border: 0; color: #ff9800; cursor: pointer; font: inherit; margin-left: 12px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0; flex-wrap: wrap; gap: 12px; }
+    .info-text { color: #bbb; font-size: 0.95rem; }
+    .info-text strong { color: #ff9800; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .actions button { padding: 9px 16px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #ff9800; color: #000; }
+    .btn-primary:hover { background: #e68900; }
+    .btn-secondary { background: #1e1e1e; color: #eee; border: 1px solid #333 !important; }
+    .btn-secondary:hover { border-color: #ff9800 !important; }
+
+    /* Invoice Paper Styling */
+    .invoice-sheet { background: #ffffff; color: #111111; border-radius: 10px; padding: 36px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .invoice-top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111; padding-bottom: 18px; margin-bottom: 24px; }
+    .doc-title { font-size: 1.8rem; font-weight: 800; letter-spacing: 1px; margin: 0 0 10px; }
+    .meta-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.9rem; }
+    .meta-row label { font-weight: 600; width: 75px; }
+    .inline-input { border: 1px solid #ddd; border-radius: 4px; padding: 4px 8px; font-size: 0.9rem; }
+    .gst-badge { background: #111; color: #ff9800; font-weight: 700; padding: 6px 12px; border-radius: 4px; font-size: 0.8rem; }
+
+    .parties-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
+    @media (max-width: 768px) { .parties-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .container { padding-right: 12px; padding-left: 12px; }
+      .invoice-sheet { padding: 20px; }
+      .invoice-top { flex-wrap: wrap; gap: 12px; }
+      .doc-title { font-size: 1.5rem; }
+    }
+    .party-box { background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .party-box h3 { font-size: 0.85rem; text-transform: uppercase; color: #666; margin: 0 0 4px; }
+    .party-box input, .party-box textarea, .party-box select { width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; padding: 7px 10px; font-size: 0.92rem; font-family: inherit; background: #fff; }
+    .bold-input { font-weight: 700; font-size: 1rem !important; }
+    .state-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+    .state-row label { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+
+    .table-scroll { width: 100%; overflow-x: auto; margin-bottom: 12px; }
+    .items-table { width: 100%; min-width: 720px; border-collapse: collapse; }
+    .items-table th { background: #111; color: #fff; text-align: left; padding: 10px; font-size: 0.85rem; }
+    .items-table td { border-bottom: 1px solid #e5e5e5; padding: 8px 6px; }
+    .items-table input, .items-table select { width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; font-size: 0.9rem; }
+    .num-col { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .del-btn { background: none; border: none; color: #d32f2f; font-size: 1.2rem; cursor: pointer; font-weight: bold; }
+    .add-row-btn { background: #f0f0f0; border: 1px dashed #999; color: #222; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; margin-bottom: 28px; }
+    .add-row-btn:hover { background: #e4e4e4; }
+
+    .auth-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); }
+    .auth-modal, .history-panel { position: relative; border: 1px solid #333; border-radius: 8px; background: #171717; }
+    .auth-modal { width: min(100%, 460px); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); }
+    .auth-modal input { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border-radius: 4px; border: 1px solid #444; }
+    .auth-modal h2, .history-panel h2 { margin: 0 0 10px; }
+    .auth-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .auth-modal-heading h2 { flex: 1; }
+    .auth-modal p, .auth-modal small { color: #bbb; }
+    .auth-submit { width: 100%; padding: 10px; margin-top: 8px; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    .history-panel { margin: 16px 0; padding: 20px; }
+    .panel-close { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
+    .auth-modal-heading > .panel-close { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 4px; }
+    .panel-heading, .history-row, .history-row > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .history-row { padding: 10px 0; border-top: 1px solid #333; }
+    .history-row > div { flex-wrap: wrap; justify-content: flex-start; }
+    .feedback { color: #ffb74d; }
+    .seo-intro { margin: 26px 0 18px; padding: 24px; border: 1px solid #333; border-radius: 10px; background: #111; }
+    .seo-eyebrow { margin: 0 0 8px; color: #ff9800; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; }
+    .seo-intro h1 { margin: 0 0 10px; color: #fff; font-size: clamp(1.7rem, 4vw, 2.35rem); line-height: 1.15; }
+    .seo-intro p:last-child { max-width: 780px; margin: 0; color: #bbb; line-height: 1.65; }
+    .seo-content { margin-top: 28px; padding: 24px; border: 1px solid #333; border-radius: 10px; background: #111; }
+    .seo-content h2 { margin: 0 0 10px; color: #fff; }
+    .seo-content > p { margin: 0 0 18px; color: #bbb; line-height: 1.65; }
+    .seo-faq { display: grid; gap: 10px; }
+    .seo-faq details { padding: 12px 14px; border: 1px solid #333; border-radius: 6px; background: #171717; }
+    .seo-faq summary { color: #eee; font-weight: 650; cursor: pointer; }
+    .seo-faq details p { margin: 10px 0 0; color: #bbb; line-height: 1.55; }
+
+    .bottom-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; border-top: 1px solid #ddd; padding-top: 20px; }
+    @media (max-width: 768px) { .bottom-grid { grid-template-columns: 1fr; } }
+    .notes-box label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; color: #444; }
+    .notes-box textarea { width: 100%; box-sizing: border-box; border: 1px solid #ddd; border-radius: 6px; padding: 10px; font-family: inherit; font-size: 0.9rem; }
+    .totals-box { background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px; }
+    .total-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.95rem; }
+    .grand-total { border-top: 2px solid #111; padding-top: 12px; margin-top: 12px; margin-bottom: 0; font-size: 1.2rem; font-weight: 800; }
+
+    @media print {
+      :host { background: #fff !important; }
+      .no-print { display: none !important; }
+      .container { padding: 0 !important; max-width: 100% !important; }
+      .invoice-sheet { box-shadow: none !important; padding: 0 !important; }
+      .table-scroll { overflow: visible !important; }
+      .items-table { min-width: 0 !important; }
+      input, textarea, select { border: none !important; padding: 2px 0 !important; background: transparent !important; appearance: none; }
+    }
