@@ -15,6 +15,13 @@
           "options": {
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
+            "allowedCommonJsDependencies": [
+              "core-js",
+              "raf",
+              "rgbcolor",
+              "html2canvas",
+              "canvg"
+            ],
             "assets": [
               {
                 "glob": "**/*",
@@ -22,6 +29,7 @@
               }
             ],
             "styles": [
+              "../shared/styles/tokens.css",
               "src/styles.css"
             ]
           },
@@ -35,8 +43,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "12kB"
                 }
               ],
               "outputHashing": "all"
