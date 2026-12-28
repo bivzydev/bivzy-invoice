@@ -89,7 +89,10 @@ interface SellerProfile {
           <button class="btn-secondary" (click)="saveInvoice()" [disabled]="isSaving">
             {{ isSaving ? 'Saving...' : 'Save Invoice' }}
           </button>
-          <button class="btn-primary" (click)="printPdf()">Download / Print PDF</button>
+          <button class="btn-primary" (click)="exportPdf()" [disabled]="pdfBusy">
+            {{ pdfBusy ? 'Creating PDF...' : 'Download PDF' }}
+          </button>
+          <button class="btn-secondary" (click)="printPdf()">Print</button>
         </div>
       </div>
       <p class="feedback no-print" *ngIf="statusMessage" role="status">{{ statusMessage }}</p>
@@ -153,7 +156,7 @@ interface SellerProfile {
         </div>
       </section>
 
-      <div class="invoice-sheet">
+      <div #invoiceSheet class="invoice-sheet">
         <div class="invoice-top">
           <div>
             <h2 class="doc-title">TAX INVOICE</h2>
@@ -446,6 +449,7 @@ export class App implements OnInit {
   historyLoading = false;
   historyError = '';
   isSaving = false;
+  pdfBusy = false;
   statusMessage = '';
 
   private http = inject(HttpClient);
@@ -453,6 +457,7 @@ export class App implements OnInit {
   private apiUrl = environment.apiUrl;
   private authTrigger: HTMLElement | null = null;
   @ViewChild('authModal') private authModal?: ElementRef<HTMLElement>;
+  @ViewChild('invoiceSheet') private invoiceSheet?: ElementRef<HTMLElement>;
 
   constructor(@Inject(PLATFORM_ID) private platformId: Object) {}
 
@@ -488,11 +493,11 @@ export class App implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
-      const saved = localStorage.getItem('bivzy_seller_profile');
+      const saved = this.readStoredSellerProfile();
       if (saved) {
-        this.seller = JSON.parse(saved);
+        this.seller = { ...saved, gstin: saved.gstin ?? '' };
       }
-      const lastInvoiceNumber = localStorage.getItem('bivzy_last_invoice_number');
+      const lastInvoiceNumber = this.readLocalStorage('bivzy_last_invoice_number');
       if (lastInvoiceNumber) {
         this.invoiceNumber = this.nextInvoiceNumber(lastInvoiceNumber);
       }
@@ -692,9 +697,11 @@ export class App implements OnInit {
 
   saveSellerProfile() {
     if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem('bivzy_seller_profile', JSON.stringify(this.seller));
+      const savedLocally = this.writeLocalStorage(
+        'bivzy_seller_profile',
+        JSON.stringify(this.seller));
       if (!this.isLoggedIn) {
-        this.saveText = 'Saved on this device';
+        this.saveText = savedLocally ? 'Saved on this device' : 'Device storage unavailable';
         setTimeout(() => {
           this.saveText = 'Save My Business Info';
           this.changeDetector.markForCheck();
@@ -730,7 +737,7 @@ export class App implements OnInit {
       next: (profile) => {
         this.seller = { ...profile, gstin: profile.gstin ?? '' };
         if (isPlatformBrowser(this.platformId)) {
-          localStorage.setItem('bivzy_seller_profile', JSON.stringify(this.seller));
+          this.writeLocalStorage('bivzy_seller_profile', JSON.stringify(this.seller));
         }
         this.changeDetector.markForCheck();
       },
@@ -775,7 +782,7 @@ export class App implements OnInit {
         this.isSaving = false;
         this.statusMessage = 'Invoice saved successfully.';
         if (isPlatformBrowser(this.platformId)) {
-          localStorage.setItem('bivzy_last_invoice_number', this.invoiceNumber);
+          this.writeLocalStorage('bivzy_last_invoice_number', this.invoiceNumber);
         }
         if (this.showHistory) {
           this.openHistory();
@@ -864,9 +871,125 @@ export class App implements OnInit {
     return `${today.getFullYear()}-${month}-${day}`;
   }
 
+  private readStoredSellerProfile(): SellerProfile | null {
+    const saved = this.readLocalStorage('bivzy_seller_profile');
+    if (!saved) return null;
+
+    try {
+      const parsed: unknown = JSON.parse(saved);
+      if (!this.isSellerProfile(parsed)) {
+        throw new Error('Saved business profile has an unsupported format.');
+      }
+      return parsed;
+    } catch {
+      this.removeLocalStorage('bivzy_seller_profile');
+      this.statusMessage = 'Saved business information was unreadable and has been reset.';
+      return null;
+    }
+  }
+
+  private isSellerProfile(value: unknown): value is SellerProfile {
+    if (typeof value !== 'object' || value === null) return false;
+    const profile = value as Partial<SellerProfile>;
+    return typeof profile.name === 'string'
+      && (typeof profile.gstin === 'string' || profile.gstin === null)
+      && typeof profile.address === 'string'
+      && typeof profile.state === 'string'
+      && this.indianStates.includes(profile.state);
+  }
+
+  private readLocalStorage(key: string): string | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      this.statusMessage = 'Browser storage is unavailable. Your work remains in this tab.';
+      return null;
+    }
+  }
+
+  private writeLocalStorage(key: string, value: string): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch {
+      this.statusMessage = 'Browser storage is unavailable. Your work remains in this tab.';
+      return false;
+    }
+  }
+
+  private removeLocalStorage(key: string): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      this.statusMessage = 'Browser storage is unavailable. Your work remains in this tab.';
+    }
+  }
+
   printPdf() {
     if (isPlatformBrowser(this.platformId)) {
       window.print();
+    }
+  }
+
+  async exportPdf(): Promise<void> {
+      if (!isPlatformBrowser(this.platformId) || !this.invoiceSheet) return;
+
+      this.pdfBusy = true;
+      this.statusMessage = 'Creating your PDF...';
+      this.changeDetector.markForCheck();
+      try {
+        const [html2canvasModule, jspdfModule] = await Promise.all([
+          import('html2canvas'),
+          import('jspdf')
+        ]);
+        const html2canvas = html2canvasModule.default;
+        const { jsPDF } = jspdfModule;
+        const canvas = await html2canvas(this.invoiceSheet.nativeElement, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          scrollX: 0,
+          scrollY: -window.scrollY
+        });
+        const imageData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4',
+          compress: true
+        });
+        const pageWidth = 210;
+        const pageHeight = 297;
+        const margin = 10;
+        const contentWidth = pageWidth - margin * 2;
+        const contentHeight = pageHeight - margin * 2;
+        const imageHeight = canvas.height * contentWidth / canvas.width;
+        const pageCount = Math.max(1, Math.ceil(imageHeight / contentHeight));
+
+        for (let page = 0; page < pageCount; page++) {
+          if (page > 0) pdf.addPage();
+          pdf.addImage(
+            imageData,
+            'PNG',
+            margin,
+            margin - page * contentHeight,
+            contentWidth,
+            imageHeight,
+            undefined,
+            'FAST');
+        }
+
+        const safeNumber = this.invoiceNumber.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'invoice';
+        pdf.save(`invoice-${safeNumber}.pdf`);
+        this.statusMessage = 'PDF downloaded successfully.';
+      } catch {
+        this.statusMessage = 'Could not create the PDF. Use Print to save it as a PDF instead.';
+      } finally {
+        this.pdfBusy = false;
+        this.changeDetector.markForCheck();
     }
   }
 

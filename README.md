@@ -25,7 +25,11 @@ The client and API share the contract and setup details in
 
 Authenticated requests use a 30-day HttpOnly session cookie and a CSRF token.
 Saved seller profiles and invoice history are scoped to the account's business
-workspace. Guest profile data is stored in browser local storage.
+workspace. Guest profile data is stored in browser local storage with schema
+validation and recovery from corrupt saved values.
+
+The Download PDF action creates a multi-page A4 PDF in the browser. The Print
+action remains available for browser-specific print and PDF settings.
 
 ## Build and tests
 
