@@ -29,7 +29,6 @@
               }
             ],
             "styles": [
-              "../shared/styles/tokens.css",
               "src/styles.css"
             ]
           },
