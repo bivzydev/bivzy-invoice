@@ -457,7 +457,7 @@ export class App implements OnInit {
       if (lastInvoiceNumber) {
         this.invoiceNumber = this.nextInvoiceNumber(lastInvoiceNumber);
       }
-      this.http.get<AuthSession>(`${this.apiUrl}/auth/me`).subscribe({
+      this.http.get<AuthSession>(`${this.apiUrl}/auth/me`, { withCredentials: true }).subscribe({
         next: (session) => {
           this.isLoggedIn = true;
           this.currentUser = session;
@@ -830,9 +830,12 @@ export class App implements OnInit {
   }
 
   private postWithCsrf<T = unknown>(path: string, body: unknown): Observable<T> {
-    return this.http.get<{ requestToken: string }>(`${this.apiUrl}/auth/csrf`).pipe(
+    return this.http.get<{ requestToken: string }>(`${this.apiUrl}/auth/csrf`, {
+      withCredentials: true
+    }).pipe(
       switchMap(({ requestToken }) => this.http.post<T>(`${this.apiUrl}${path}`, body, {
-        headers: new HttpHeaders({ 'X-XSRF-TOKEN': requestToken })
+        headers: new HttpHeaders({ 'X-XSRF-TOKEN': requestToken }),
+        withCredentials: true
       }))
     );
   }

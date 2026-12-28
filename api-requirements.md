@@ -6,7 +6,7 @@ and private invoice history.
 ## Base URL
 
 Production Angular configuration currently uses:
-`https://app-bizflow-api-dev-guggb7f8f2aeckem.centralindia-01.azurewebsites.net/api`
+`https://bivzy-api.onrender.com/api`
 
 For local development, `src/environments/environment.development.ts` uses
 `/api`, proxied to `http://localhost:5009`.
