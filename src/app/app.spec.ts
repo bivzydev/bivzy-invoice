@@ -62,7 +62,7 @@ describe('App', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
     expect(app.invoiceNumber).toBe(`INV-${new Date().getFullYear()}-001`);
-    httpTesting.expectNone(`${environment.apiUrl}/invoices`);
+    httpTesting.expectNone(`${environment.apiUrl}/invoices/`);
   });
 
   it('keeps an HSN-less item from being sent to the API and increments invoice number on reset', async () => {
@@ -116,7 +116,7 @@ describe('App', () => {
     });
 
     httpTesting.expectOne(`${environment.apiUrl}/auth/csrf`).flush({ requestToken: 'csrf-token-2' });
-    const invoiceRequest = httpTesting.expectOne(`${environment.apiUrl}/invoices`);
+    const invoiceRequest = httpTesting.expectOne(`${environment.apiUrl}/invoices/`);
     expect(invoiceRequest.request.withCredentials).toBeTrue();
     expect(invoiceRequest.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token-2');
     expect(invoiceRequest.request.body.invoiceNumber).toBe(`INV-${new Date().getFullYear()}-001`);
@@ -141,7 +141,9 @@ describe('App', () => {
       tenants: []
     });
 
-    httpTesting.expectOne(`${environment.apiUrl}/seller-profile`).flush({
+    const profileRequest = httpTesting.expectOne(`${environment.apiUrl}/seller-profile/`);
+    expect(profileRequest.request.withCredentials).toBeTrue();
+    profileRequest.flush({
       name: 'Cloud Seller',
       gstin: null,
       address: 'Cloud address',
@@ -156,7 +158,7 @@ describe('App', () => {
     app.seller = { name: 'Updated Seller', gstin: '', address: 'Updated address', state: 'Delhi' };
     app.saveSellerProfile();
     httpTesting.expectOne(`${environment.apiUrl}/auth/csrf`).flush({ requestToken: 'csrf-token' });
-    const saveRequest = httpTesting.expectOne(`${environment.apiUrl}/seller-profile`);
+    const saveRequest = httpTesting.expectOne(`${environment.apiUrl}/seller-profile/`);
     expect(saveRequest.request.body).toEqual(app.seller);
     expect(saveRequest.request.withCredentials).toBeTrue();
     saveRequest.flush(app.seller);
