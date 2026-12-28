@@ -17,7 +17,7 @@
 
       <div class="toolbar no-print">
         <div class="info-text">
-          <ng-container *ngIf="!isLoggedIn">Guest invoice Â· print without an account</ng-container>
+          <ng-container *ngIf="!isLoggedIn">Guest invoice - print without an account</ng-container>
           <ng-container *ngIf="isLoggedIn">Tax Mode: <strong>{{ isIntraState ? 'Intra-State (CGST + SGST)' : 'Inter-State (IGST)' }}</strong></ng-container>
         </div>
         <div class="actions">
